@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Video Message</title>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ===== ปรับธีมตรงนี้ ===== */
+:root{
+  --bg1:#bfe3fb; --bg2:#7dbcf0;      /* พื้นหลังไล่สี */
+  --accent:#e0262b;                    /* ปุ่มอัด */
+  --frame:#ffffff;                     /* สีกรอบ */
+  --text:#1b4f7a;                      /* สีตัวอักษร */
+}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:linear-gradient(var(--bg1),var(--bg2));font-family:'Sarabun',sans-serif;color:var(--text);
+  display:grid;place-items:center;height:100dvh;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.stage{position:relative;display:grid;container-type:inline-size;
+  width:min(100%,calc((100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 2297 / 1600));
+  width:min(100%,calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 2297 / 1600));
+  aspect-ratio:2297/1600;
+  grid-template: minmax(0,242fr) minmax(0,1008fr) minmax(0,350fr) / 175fr minmax(0,1947fr) 175fr;
+  --u:calc(100cqw / 2297)}
+h1{grid-area:1 / 2;place-self:center;font-family:'Great Vibes',cursive;font-weight:400;
+  font-size:clamp(24px,6.6cqw,84px);margin:0;line-height:1;text-align:center}
+.frame{grid-area:2 / 2;position:relative;background:var(--frame);
+  border:calc(24 * var(--u)) solid var(--frame);border-radius:calc(60 * var(--u));
+  box-shadow:0 calc(12 * var(--u)) calc(40 * var(--u)) rgba(20,50,90,.38)}
+.video-slot{position:absolute;inset:0;overflow:hidden;background:#141d26;
+  border-radius:calc(36 * var(--u));box-shadow:0 0 0 calc(3 * var(--u)) #c81e2d}
+video{display:block;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.christmas-frame{position:absolute;inset:0;z-index:1;pointer-events:none}
+.christmas-frame img{display:block;width:100%;height:100%}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  text-align:center;color:#fff;font-size:clamp(16px,3.4cqw,38px);font-weight:600;
+  background:rgba(20,60,100,.45);padding:clamp(8px,2.1cqw,24px);white-space:pre-line}
+.overlay.hide{display:none}
+#count{font-size:clamp(56px,14cqw,220px);font-family:'Sarabun';background:transparent}
+.rec{position:absolute;top:14px;left:16px;color:#fff;font-weight:600;background:rgba(0,0,0,.5);
+  padding:4px 12px;border-radius:20px;display:none}
+.rec.on{display:block}.rec::before{content:"● ";color:#ff3b3b}
+.btns{grid-area:3 / 1 / 4 / -1;place-self:start center;z-index:2;display:flex;flex-wrap:wrap;
+  justify-content:center;align-items:center;gap:clamp(6px,1.4cqw,16px);margin-top:clamp(5px,1.5cqw,18px)}
+#rec{--size:clamp(44px,8.4cqw,84px);width:var(--size);height:var(--size);border-radius:50%;
+  border:clamp(3px,.6cqw,6px) solid #fff;background:var(--accent);
+  box-shadow:0 4px 12px rgba(0,0,0,.3);cursor:pointer}
+#rec.on{--size:clamp(44px,7.2cqw,72px);border-radius:clamp(10px,1.8cqw,18px)}
+.b{font:600 clamp(14px,2cqw,20px) 'Sarabun';padding:clamp(8px,1.4cqw,14px) clamp(10px,2.6cqw,26px);
+  border-radius:30px;border:0;background:#fff;color:var(--text);
+  box-shadow:0 3px 8px rgba(0,0,0,.2);display:none}
+.hint{grid-area:3 / 2;align-self:end;text-align:center;font-size:18px;opacity:.85}
+</style>
+</head>
+<body>
+<main class="stage">
+  <h1 id="title">Video Message</h1>
+  <div class="frame">
+    <div class="video-slot">
+      <video id="v" autoplay muted playsinline></video>
+      <div class="rec" id="timer">00:00</div>
+      <div class="overlay" id="msg"></div>
+      <div class="overlay hide" id="count"></div>
+    </div>
+  </div>
+  <picture class="christmas-frame" aria-hidden="true">
+    <source media="(prefers-reduced-motion: reduce)" srcset="christmas-frame.svg#still">
+    <img src="christmas-frame.svg" alt="">
+  </picture>
+  <div class="btns">
+    <button id="rec" aria-label="record"></button>
+    <button class="b" id="retry">ลองส่งอีกครั้ง</button>
+    <button class="b" id="save">บันทึกลงเครื่อง</button>
+  </div>
+  <div class="hint" id="hint"></div>
+</main>
+
+<script>
+/* ===== ตั้งค่า ===== */
+const CFG = {
+  SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbyoUFKX16TEts6Ir6isDewMTVDC3bJz3Jr7qL4AwEYcP3bzdw5L0zjyPyRUqXu6ZI5JRA/exec',
+  MAX_SECONDS: 45,            // อัดได้สูงสุดกี่วินาที (ที่ 3 Mbps ≈ 17MB)
+  VIDEO_BPS: 3000000,         // คุณภาพวิดีโอ ยิ่งสูงไฟล์ยิ่งใหญ่
+  T: {
+    idle: 'กดปุ่มสีแดง\nฝากข้อความถึงรุ่นพี่',
+    ready: 'กำลังอัด… กดอีกครั้งเพื่อหยุด',
+    sending: 'กำลังส่งข้อความ…',
+    done: 'ขอบคุณค่ะ ❤️\nข้อความของคุณถูกส่งแล้ว',
+    fail: 'ส่งไม่สำเร็จ\nกด "ลองส่งอีกครั้ง" หรือ "บันทึกลงเครื่อง"',
+    nocam: 'เปิดกล้อง/ไมค์ไม่ได้\nกรุณาอนุญาตกล้องและไมค์ใน Safari'
+  }
+};
+
+const $ = id => document.getElementById(id);
+const v=$('v'), msg=$('msg'), cnt=$('count'), recBtn=$('rec'), timer=$('timer');
+let stream, mr, chunks=[], state='idle', tick, t0, lastBlob, lastName, lastMime, idleTimer;
+
+function show(text){ msg.textContent=text; msg.classList.toggle('hide',!text); }
+function pad(n){ return String(n).padStart(2,'0'); }
+function stamp(){ const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'_'+pad(d.getHours())+'-'+pad(d.getMinutes())+'-'+pad(d.getSeconds()); }
+function pickMime(){
+  for(const m of ['video/mp4','video/webm;codecs=vp9,opus','video/webm']){
+    if(window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+  } return '';
+}
+
+async function initCam(){
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:'user',width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}, audio:true });
+    v.srcObject = stream; reset();
+  }catch(e){ show(CFG.T.nocam); }
+}
+
+function reset(){
+  state='idle'; show(CFG.T.idle); recBtn.classList.remove('on');
+  $('retry').style.display=$('save').style.display='none';
+  timer.classList.remove('on'); $('hint').textContent='';
+}
+
+function countdown(n, cb){
+  cnt.classList.remove('hide'); cnt.textContent=n;
+  const i=setInterval(()=>{ n--; if(n<=0){ clearInterval(i); cnt.classList.add('hide'); cb(); } else cnt.textContent=n; },1000);
+}
+
+function start(){
+  if(state!=='idle' || !stream) return;
+  state='counting'; show('');
+  countdown(3, ()=>{
+    chunks=[]; lastMime=pickMime();
+    mr = new MediaRecorder(stream, lastMime?{mimeType:lastMime,videoBitsPerSecond:CFG.VIDEO_BPS}:{});
+    mr.ondataavailable = e=>{ if(e.data.size) chunks.push(e.data); };
+    mr.onstop = finish;
+    mr.start(1000); state='recording'; t0=Date.now();
+    recBtn.classList.add('on'); timer.classList.add('on');
+    tick=setInterval(()=>{
+      const s=Math.floor((Date.now()-t0)/1000);
+      timer.textContent=pad(Math.floor(s/60))+':'+pad(s%60);
+      if(s>=CFG.MAX_SECONDS) stop();
+    },250);
+  });
+}
+function stop(){ if(state!=='recording') return; clearInterval(tick); state='sending'; mr.stop(); }
+
+async function finish(){
+  recBtn.classList.remove('on'); timer.classList.remove('on');
+  const type=(mr.mimeType||lastMime||'video/mp4').split(';')[0];
+  lastBlob=new Blob(chunks,{type}); lastMime=type;
+  lastName='msg_'+stamp()+(type.includes('mp4')?'.mp4':'.webm');
+  upload();
+}
+
+function toBase64(blob){
+  return new Promise((res,rej)=>{ const r=new FileReader();
+    r.onload=()=>res(r.result.split(',')[1]); r.onerror=rej; r.readAsDataURL(blob); });
+}
+
+async function upload(){
+  state='sending'; show(CFG.T.sending);
+  $('retry').style.display=$('save').style.display='none';
+  try{
+    const data=await toBase64(lastBlob);
+    const r=await fetch(CFG.SCRIPT_URL,{method:'POST',body:JSON.stringify({name:lastName,mime:lastMime,data})});
+    const j=await r.json();
+    if(!j.ok) throw new Error(j.error);
+    show(CFG.T.done); lastBlob=null;
+    setTimeout(reset,5000);
+  }catch(e){
+    show(CFG.T.fail); state='failed';
+    $('retry').style.display=$('save').style.display='inline-block';
+  }
+}
+
+function saveLocal(){
+  if(!lastBlob) return;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(lastBlob); a.download=lastName; a.click();
+}
+
+function toggle(){
+  if(state==='idle') start(); else if(state==='recording') stop();
+}
+
+recBtn.onclick=toggle;
+$('retry').onclick=upload;
+$('save').onclick=saveLocal;
+/* ปุ่มรีโมต/คีย์บอร์ดบลูทูธ: Space, Enter, ลูกศรขึ้น/ลง, PageUp/Down */
+document.addEventListener('keydown',e=>{
+  if([' ','Enter','ArrowUp','ArrowDown','PageUp','PageDown'].includes(e.key)){ e.preventDefault(); toggle(); }
+});
+/* กันหน้าจอดับ */
+if('wakeLock' in navigator){ const wl=()=>navigator.wakeLock.request('screen').catch(()=>{}); wl(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) wl(); }); }
+
+initCam();
+</script>
+</body>
+</html>
