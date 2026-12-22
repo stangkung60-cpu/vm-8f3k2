@@ -114,6 +114,7 @@ const CFG = {
 };
 
 const $ = id => document.getElementById(id);
+const DEBUG = location.search.includes('debug');   /* เปิดลิงก์ต่อท้าย ?debug เพื่อดูสาเหตุที่ QR ไม่ขึ้น */
 const v=$('v'), msg=$('msg'), cnt=$('count'), recBtn=$('rec'), timer=$('timer'), qrbox=$('qrbox');
 let stream, mr, chunks=[], state='idle', tick, t0, lastBlob, lastName, lastMime, qrTimer;
 
@@ -211,7 +212,12 @@ async function upload(){
     if(!j.ok) throw new Error(j.error);
     lastBlob=null;
     if(j.url && makeQR(j.url)){ showQR(); }
-    else { show(CFG.T.done); setTimeout(reset,5000); }
+    else {
+      const why = !j.url ? 'no-url: Apps Script ยังเป็นโค้ดเก่า หรือตั้งสิทธิ์แชร์ไม่ได้'
+                : (typeof qrcode==='undefined' ? 'qr-lib: โหลดตัวสร้าง QR ไม่ขึ้น' : 'qr-error: สร้าง QR ไม่สำเร็จ');
+      show(CFG.T.done + (DEBUG ? '\n['+why+']' : ''));
+      setTimeout(reset, DEBUG ? 15000 : 5000);
+    }
   }catch(e){
     show(CFG.T.fail); state='failed';
     $('retry').style.display=$('save').style.display='inline-block';
